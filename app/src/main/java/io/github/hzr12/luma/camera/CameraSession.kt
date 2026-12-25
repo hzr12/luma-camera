@@ -26,6 +26,7 @@ import io.github.hzr12.luma.core.filter.FilterPreset
 import io.github.hzr12.luma.core.filter.FilterPresets
 import io.github.hzr12.luma.core.media.PhotoStore
 import io.github.hzr12.luma.core.model.LensInfo
+import io.github.hzr12.luma.core.settings.SettingsStore
 import io.github.hzr12.luma.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -106,9 +107,10 @@ class CameraSession(
         val newPreview = Preview.Builder()
             .setResolutionSelector(resolutionSelector)
             .build()
+        val quality = SettingsStore(context).quality.jpeg
         val newCapture = ImageCapture.Builder()
             .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
-            .setJpegQuality(95)
+            .setJpegQuality(quality)
             .setResolutionSelector(resolutionSelector)
             .build()
 
