@@ -206,9 +206,13 @@ class CameraController(
             }
             val result = session.capture(degrees)
             if (_state.value.shutterSound) {
-                val vibrator = context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
-                if (vibrator?.hasVibrator() == true) {
-                    vibrator.vibrate(VibrationEffect.createOneShot(25, VibrationEffect.DEFAULT_AMPLITUDE))
+                try {
+                    val vibrator = context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+                    if (vibrator?.hasVibrator() == true) {
+                        vibrator.vibrate(VibrationEffect.createOneShot(25, VibrationEffect.DEFAULT_AMPLITUDE))
+                    }
+                } catch (e: Exception) {
+                    Log.w("Luma", "vibrate failed", e)
                 }
             }
             _state.update {

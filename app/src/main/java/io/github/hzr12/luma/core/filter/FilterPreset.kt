@@ -48,18 +48,19 @@ object FilterPresets {
 
     val all: List<FilterPreset> = listOf(
         FilterPreset("none", "原图", "Original", matrix(1f)),
-        FilterPreset("landscape", "风景", "Landscape", matrix(1.25f, mul = floatArrayOf(1.02f, 1.07f, 1.12f), contrast = 1.07f, brightness = 0.01f)),
-        FilterPreset("portrait", "人像", "Portrait", matrix(0.92f, mul = floatArrayOf(1.06f, 1.0f, 0.97f), brightness = 0.02f)),
-        FilterPreset("bw", "黑白", "Mono", matrix(0f, contrast = 1.18f)),
-        FilterPreset("warm", "暖阳", "Warm", matrix(1.05f, mul = floatArrayOf(1.13f, 1.03f, 0.87f), brightness = 0.02f)),
-        FilterPreset("cool", "冷调", "Cool", matrix(1.05f, mul = floatArrayOf(0.91f, 1.02f, 1.16f))),
-        FilterPreset("vintage", "复古", "Retro", matrix(0.78f, mul = floatArrayOf(1.12f, 0.95f, 0.80f), offset = floatArrayOf(8f, 4f, 0f))),
-        FilterPreset("film", "胶片", "Film", matrix(0.95f, mul = floatArrayOf(1.06f, 1.0f, 1.09f), contrast = 1.1f, offset = floatArrayOf(0f, 2f, 6f))),
-        FilterPreset("neon", "霓虹", "Neon", matrix(1.42f, mul = floatArrayOf(1.06f, 0.94f, 1.16f), contrast = 1.12f)),
-        FilterPreset("fresh", "清新", "Fresh", matrix(1.15f, mul = floatArrayOf(0.98f, 1.09f, 1.06f), brightness = 0.03f)),
-        FilterPreset("dusk", "黄昏", "Dusk", matrix(0.9f, mul = floatArrayOf(1.22f, 0.95f, 0.72f), brightness = 0.01f)),
-        FilterPreset("dramatic", "戏剧", "Dramatic", matrix(1.15f, contrast = 1.24f, brightness = -0.02f)),
-        FilterPreset("vivid", "鲜艳", "Vivid", matrix(1.45f, contrast = 1.08f)),
+        // Scene/mood presets - stronger, clearly visible color grading.
+        FilterPreset("landscape", "风景", "Landscape", matrix(1.35f, mul = floatArrayOf(1.10f, 1.12f, 1.20f), contrast = 1.12f, brightness = 0.01f)),
+        FilterPreset("portrait", "人像", "Portrait", matrix(0.88f, mul = floatArrayOf(1.10f, 1.02f, 0.95f), brightness = 0.02f)),
+        FilterPreset("bw", "黑白", "Mono", matrix(0f, contrast = 1.25f)),
+        FilterPreset("warm", "暖阳", "Warm", matrix(1.08f, mul = floatArrayOf(1.18f, 1.04f, 0.82f), brightness = 0.02f)),
+        FilterPreset("cool", "冷调", "Cool", matrix(1.08f, mul = floatArrayOf(0.88f, 1.04f, 1.20f))),
+        FilterPreset("vintage", "复古", "Retro", matrix(0.72f, mul = floatArrayOf(1.16f, 0.92f, 0.75f), offset = floatArrayOf(10f, 5f, 0f))),
+        FilterPreset("film", "胶片", "Film", matrix(0.90f, mul = floatArrayOf(1.10f, 1.02f, 1.12f), contrast = 1.14f, offset = floatArrayOf(0f, 3f, 8f))),
+        FilterPreset("neon", "霓虹", "Neon", matrix(1.50f, mul = floatArrayOf(1.10f, 0.90f, 1.20f), contrast = 1.16f)),
+        FilterPreset("fresh", "清新", "Fresh", matrix(1.20f, mul = floatArrayOf(0.96f, 1.12f, 1.08f), brightness = 0.03f)),
+        FilterPreset("dusk", "黄昏", "Dusk", matrix(0.85f, mul = floatArrayOf(1.28f, 0.92f, 0.68f), brightness = 0.01f)),
+        FilterPreset("dramatic", "戏剧", "Dramatic", matrix(1.20f, contrast = 1.30f, brightness = -0.03f)),
+        FilterPreset("vivid", "鲜艳", "Vivid", matrix(1.55f, contrast = 1.12f)),
     )
 
     fun byId(id: String): FilterPreset = all.first { it.id == id }
