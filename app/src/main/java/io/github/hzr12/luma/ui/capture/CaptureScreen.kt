@@ -2,6 +2,7 @@ package io.github.hzr12.luma.ui.capture
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,12 +29,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.camera.view.PreviewView
 import androidx.compose.ui.viewinterop.AndroidView
+import coil.compose.AsyncImage
 import io.github.hzr12.luma.core.filter.FilterPresets
 import io.github.hzr12.luma.core.model.LensInfo
 import io.github.hzr12.luma.ui.theme.Coral
@@ -58,7 +62,17 @@ fun CaptureScreen(
         // Camera preview fills the screen; filter is applied on the preview stream itself.
         AndroidView(
             factory = { previewView },
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .pointerInput(Unit) {
+                    // Pixel-style vertical drag to zoom (digital crop on locked lens).
+                    detectDragGestures { change, dragAmount ->
+                        change.consume()
+                        val current = controller.state.value.digitalZoom
+                        val step = -dragAmount.y / 240f
+                        controller.onPinchZoom((current * (1f + step)).coerceAtLeast(1f))
+                    }
+                },
         )
 
         // Flat scrims for readability
@@ -83,11 +97,39 @@ fun CaptureScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(Modifier.size(40.dp), onClick = onOpenGallery)
+            // Left: latest photo thumbnail -> gallery
+            val thumb = state.lastThumbUri
+            if (thumb != null) {
+                AsyncImage(
+                    model = thumb,
+                    contentDescription = "最近照片",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Glass)
+                        .clickable(onClick = onOpenGallery),
+                )
+            } else {
+                IconButton(Modifier.size(40.dp), onClick = onOpenGallery)
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                 TopIcon("◉") { controller.toggleTorch() }
                 TopIcon("⚙") { /* settings (future) */ }
             }
+        }
+
+        // White shutter flash overlay (brief)
+        if (state.shutterFlash) {
+            androidx.compose.runtime.LaunchedEffect(Unit) {
+                kotlinx.coroutines.delay(70)
+                controller.clearShutterFlash()
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.White.copy(alpha = 0.35f)),
+            )
         }
 
         // Bottom control deck (flat, no shadows)

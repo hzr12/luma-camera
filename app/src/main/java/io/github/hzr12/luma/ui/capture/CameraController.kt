@@ -2,6 +2,7 @@ package io.github.hzr12.luma.ui.capture
 
 import android.content.Context
 import android.net.Uri
+import android.provider.MediaStore
 import androidx.camera.view.PreviewView
 import androidx.lifecycle.LifecycleOwner
 import io.github.hzr12.luma.camera.CameraSession
@@ -18,6 +19,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 enum class CaptureMode(val label: String) {
     AUTO("自动"),
@@ -36,6 +38,8 @@ data class CameraUiState(
     val capturing: Boolean = false,
     val error: String? = null,
     val lastUri: Uri? = null,
+    val lastThumbUri: Uri? = null,
+    val shutterFlash: Boolean = false,
 ) {
     val zoomPresets: List<Float>
         get() = selectedLens?.let { ZoomPlanner.presets(lenses, it) } ?: emptyList()
@@ -56,6 +60,7 @@ class CameraController(
     val state: StateFlow<CameraUiState> = _state
 
     init {
+        refreshLatestThumb()
         scope.launch {
             val lenses = LensScanner.scan(context)
             val default = lenses.firstOrNull { it.isDefault } ?: lenses.firstOrNull()
@@ -82,6 +87,38 @@ class CameraController(
             val lens = _state.value.selectedLens ?: return@observe
             val digital = if (lens.intrinsicZoom > 0f) zs.zoomRatio / lens.intrinsicZoom else 1f
             _state.update { it.copy(digitalZoom = digital) }
+        }
+    }
+
+    /** Most recent photo in the Luma gallery (for the top-left thumbnail). */
+    fun refreshLatestThumb() {
+        scope.launch {
+            val uri = withContext(Dispatchers.IO) { latestLumaPhoto(context) }
+            _state.update { it.copy(lastThumbUri = uri ?: it.lastThumbUri) }
+        }
+    }
+
+    fun clearShutterFlash() {
+        _state.update { it.copy(shutterFlash = false) }
+    }
+
+    private fun latestLumaPhoto(context: Context): Uri? {
+        val projection = arrayOf(MediaStore.Images.Media._ID)
+        return context.contentResolver.query(
+            MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+            projection,
+            "${MediaStore.Images.Media.RELATIVE_PATH} LIKE ?",
+            arrayOf("%/Luma%"),
+            "${MediaStore.Images.Media.DATE_ADDED} DESC",
+        )?.use { c ->
+            if (c.moveToFirst()) {
+                Uri.withAppendedPath(
+                    MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                    c.getLong(0).toString(),
+                )
+            } else {
+                null
+            }
         }
     }
 
@@ -145,10 +182,20 @@ class CameraController(
             val result = session.capture(degrees)
             _state.update {
                 when (result) {
-                    is CaptureResult.Success -> it.copy(capturing = false, lastUri = result.uri)
+                    is CaptureResult.Success -> it.copy(
+                        capturing = false,
+                        lastUri = result.uri,
+                        lastThumbUri = result.uri,
+                        shutterFlash = true,
+                    )
                     is CaptureResult.Error -> it.copy(capturing = false, error = result.message)
                 }
             }
+            if (_state.value.shutterFlash) {
+                // brief white flash overlay, cleared after a tick
+                _state.update { it.copy(shutterFlash = false) }
+            }
+            refreshLatestThumb()
         }
     }
 
