@@ -33,10 +33,18 @@ jobs:
           LUMA_KEYSTORE_PASSWORD: ${{ secrets.LUMA_KEYSTORE_PASSWORD }}
           LUMA_KEY_ALIAS: ${{ secrets.LUMA_KEY_ALIAS }}
           LUMA_KEY_PASSWORD: ${{ secrets.LUMA_KEY_PASSWORD }}
-        run: ./gradlew assembleRelease --stacktrace
+        run: |
+          if [[ -n "$LUMA_KEYSTORE_FILE" && -f "$LUMA_KEYSTORE_FILE" ]]; then
+            ./gradlew assembleRelease --stacktrace
+            echo "apk_dir=release" >> "$GITHUB_ENV"
+          else
+            echo "::warning::No signing keystore configured - publishing debug-signed APK."
+            ./gradlew assembleDebug --stacktrace
+            echo "apk_dir=debug" >> "$GITHUB_ENV"
+          fi
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          files: app/build/outputs/apk/release/*.apk
+          files: app/build/outputs/apk/${{ env.apk_dir }}/*.apk
           generate_release_notes: true
