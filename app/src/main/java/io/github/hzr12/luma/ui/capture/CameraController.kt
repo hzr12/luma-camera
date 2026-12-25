@@ -1,0 +1,158 @@
+package io.github.hzr12.luma.ui.capture
+
+import android.content.Context
+import android.net.Uri
+import androidx.camera.view.PreviewView
+import androidx.lifecycle.LifecycleOwner
+import io.github.hzr12.luma.camera.CameraSession
+import io.github.hzr12.luma.camera.CaptureResult
+import io.github.hzr12.luma.camera.LensScanner
+import io.github.hzr12.luma.core.filter.FilterPreset
+import io.github.hzr12.luma.core.filter.FilterPresets
+import io.github.hzr12.luma.core.model.LensInfo
+import io.github.hzr12.luma.core.model.ZoomPlanner
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+enum class CaptureMode(val label: String) {
+    AUTO("自动"),
+    NIGHT("夜景"),
+    LENS("镜头"),
+}
+
+data class CameraUiState(
+    val lenses: List<LensInfo> = emptyList(),
+    val selectedLens: LensInfo? = null,
+    val filter: FilterPreset = FilterPresets.byId("none"),
+    val digitalZoom: Float = 1f,
+    val mode: CaptureMode = CaptureMode.AUTO,
+    val torchOn: Boolean = false,
+    val lowLightSupported: Boolean = false,
+    val capturing: Boolean = false,
+    val error: String? = null,
+    val lastUri: Uri? = null,
+) {
+    val zoomPresets: List<Float>
+        get() = selectedLens?.let { ZoomPlanner.presets(lenses, it) } ?: emptyList()
+}
+
+/**
+ * Plain controller (not a ViewModel) — owns [CameraSession] and exposes UI state.
+ * The activity is locked to portrait with configChanges, so `remember` is stable.
+ */
+class CameraController(
+    private val context: Context,
+    private val lifecycleOwner: LifecycleOwner,
+    val previewView: PreviewView,
+) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val session = CameraSession(context, lifecycleOwner, previewView)
+    private val _state = MutableStateFlow(CameraUiState())
+    val state: StateFlow<CameraUiState> = _state
+
+    init {
+        scope.launch {
+            val lenses = LensScanner.scan(context)
+            val default = lenses.firstOrNull { it.isDefault } ?: lenses.firstOrNull()
+            _state.update { it.copy(lenses = lenses, selectedLens = default) }
+            default?.let { bindLens(it) }
+        }
+    }
+
+    private suspend fun bindLens(lens: LensInfo) {
+        val ok = session.bind(lens)
+        _state.update {
+            it.copy(
+                selectedLens = lens,
+                digitalZoom = 1f,
+                lowLightSupported = session.isLowLightBoostSupported(),
+                error = if (ok) null else "镜头 ${lens.label} 绑定失败",
+            )
+        }
+        observeZoom()
+    }
+
+    private fun observeZoom() {
+        session.zoomState?.observe(lifecycleOwner) { zs ->
+            val lens = _state.value.selectedLens ?: return@observe
+            val digital = if (lens.intrinsicZoom > 0f) zs.zoomRatio / lens.intrinsicZoom else 1f
+            _state.update { it.copy(digitalZoom = digital) }
+        }
+    }
+
+    fun selectLens(lens: LensInfo) {
+        scope.launch { bindLens(lens) }
+    }
+
+    /** Tap a total-zoom preset: exact lens intrinsic -> lock that lens; else digital crop. */
+    fun tapZoomPreset(total: Float) {
+        val current = _state.value.selectedLens ?: return
+        val lenses = _state.value.lenses
+        if (lenses.isEmpty()) return
+        val (lens, digital) = ZoomPlanner.resolve(total, lenses, current)
+        if (lens.id != current.id) {
+            scope.launch {
+                bindLens(lens)
+                session.setZoom(digital)
+            }
+        } else {
+            session.setZoom(digital)
+            _state.update { it.copy(digitalZoom = digital) }
+        }
+    }
+
+    fun onPinchZoom(digital: Float) {
+        val lens = _state.value.selectedLens ?: return
+        session.setZoom(ZoomPlanner.clampDigital(lens, digital))
+        _state.update { it.copy(digitalZoom = ZoomPlanner.clampDigital(lens, digital)) }
+    }
+
+    fun selectFilter(filter: FilterPreset) {
+        session.setFilter(filter)
+        _state.update { it.copy(filter = filter) }
+    }
+
+    fun selectMode(mode: CaptureMode) {
+        _state.update { it.copy(mode = mode) }
+        when (mode) {
+            CaptureMode.NIGHT -> session.enableLowLightBoost(true)
+            else -> session.enableLowLightBoost(false)
+        }
+    }
+
+    fun toggleTorch() {
+        val on = !_state.value.torchOn
+        session.toggleTorch(on)
+        _state.update { it.copy(torchOn = on) }
+    }
+
+    fun capture() {
+        if (_state.value.capturing) return
+        _state.update { it.copy(capturing = true) }
+        scope.launch {
+            val rotation = previewView.display?.rotation ?: 0
+            val degrees = when (rotation) {
+                android.view.Surface.ROTATION_90 -> 90
+                android.view.Surface.ROTATION_180 -> 180
+                android.view.Surface.ROTATION_270 -> 270
+                else -> 0
+            }
+            val result = session.capture(degrees)
+            _state.update {
+                when (result) {
+                    is CaptureResult.Success -> it.copy(capturing = false, lastUri = result.uri)
+                    is CaptureResult.Error -> it.copy(capturing = false, error = result.message)
+                }
+            }
+        }
+    }
+
+    fun release() {
+        session.release()
+    }
+}

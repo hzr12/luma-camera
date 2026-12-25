@@ -1,0 +1,23 @@
+# Android / Gradle
+.gradle/
+build/
+**/build/
+local.properties
+.idea/
+*.iml
+captures/
+.kotlin/
+
+# Local toolchain, downloaded SDKs and dependency caches (kept inside the workspace)
+.tooling/
+
+# Signing material - never commit
+.signing/
+*.jks
+*.keystore
+
+# Misc
+*.log
+.DS_Store
+Thumbs.db
+
