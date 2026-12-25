@@ -3,6 +3,8 @@ package io.github.hzr12.luma.ui.capture
 import android.util.Log
 import android.content.Context
 import android.net.Uri
+import android.os.VibrationEffect
+import android.os.Vibrator
 import android.provider.MediaStore
 import androidx.camera.view.PreviewView
 import androidx.lifecycle.LifecycleOwner
@@ -13,6 +15,7 @@ import io.github.hzr12.luma.core.filter.FilterPreset
 import io.github.hzr12.luma.core.filter.FilterPresets
 import io.github.hzr12.luma.core.model.LensInfo
 import io.github.hzr12.luma.core.model.ZoomPlanner
+import io.github.hzr12.luma.core.settings.SettingsStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -41,6 +44,8 @@ data class CameraUiState(
     val lastUri: Uri? = null,
     val lastThumbUri: Uri? = null,
     val shutterFlash: Boolean = false,
+    val gridEnabled: Boolean = true,
+    val shutterSound: Boolean = true,
 ) {
     val zoomPresets: List<Float>
         get() = selectedLens?.let { ZoomPlanner.presets(lenses, it) } ?: emptyList()
@@ -57,10 +62,17 @@ class CameraController(
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val session = CameraSession(context, lifecycleOwner, previewView)
+    private val settingsStore = SettingsStore(context)
     private val _state = MutableStateFlow(CameraUiState())
     val state: StateFlow<CameraUiState> = _state
 
     init {
+        _state.update {
+            it.copy(
+                gridEnabled = settingsStore.gridLines,
+                shutterSound = settingsStore.shutterSound,
+            )
+        }
         Log.d("Luma", "CameraController init, scanning lenses")
         refreshLatestThumb()
         scope.launch {
@@ -70,6 +82,7 @@ class CameraController(
                 val default = lenses.firstOrNull { it.isDefault } ?: lenses.firstOrNull()
                 _state.update { it.copy(lenses = lenses, selectedLens = default) }
                 if (default != null) {
+                    session.setFilter(FilterPresets.byId(settingsStore.defaultFilterId))
                     bindLens(default)
                 } else {
                     _state.update { it.copy(error = "未找到可用的后置摄像头") }
@@ -192,6 +205,12 @@ class CameraController(
                 else -> 0
             }
             val result = session.capture(degrees)
+            if (_state.value.shutterSound) {
+                val vibrator = context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+                if (vibrator?.hasVibrator() == true) {
+                    vibrator.vibrate(VibrationEffect.createOneShot(25, VibrationEffect.DEFAULT_AMPLITUDE))
+                }
+            }
             _state.update {
                 when (result) {
                     is CaptureResult.Success -> it.copy(

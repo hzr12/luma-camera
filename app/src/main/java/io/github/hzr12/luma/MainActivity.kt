@@ -31,6 +31,7 @@ import io.github.hzr12.luma.ui.capture.CameraController
 import io.github.hzr12.luma.ui.capture.CaptureScreen
 import io.github.hzr12.luma.ui.exif.ExifScreen
 import io.github.hzr12.luma.ui.gallery.GalleryScreen
+import io.github.hzr12.luma.ui.settings.SettingsScreen
 import io.github.hzr12.luma.ui.theme.Coral
 import io.github.hzr12.luma.ui.theme.Cream
 import io.github.hzr12.luma.ui.theme.CreamDim
@@ -70,7 +71,11 @@ class MainActivity : ComponentActivity() {
             PackageManager.PERMISSION_GRANTED
 
     private fun initCamera() {
-        val previewView = PreviewView(this)
+        val previewView = PreviewView(this).apply {
+            // TextureView so Compose overlays (shutter, chips, grid) stay visible
+            // and clickable above the camera preview.
+            implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+        }
         val controller = CameraController(this, this, previewView)
         this.controller = controller
     }
@@ -91,6 +96,7 @@ private fun AppRoot(controller: CameraController, previewView: PreviewView) {
             controller = controller,
             previewView = previewView,
             onOpenGallery = { screen = "gallery" },
+            onOpenSettings = { screen = "settings" },
         )
         "gallery" -> GalleryScreen(
             onBack = { screen = "capture" },
@@ -102,6 +108,7 @@ private fun AppRoot(controller: CameraController, previewView: PreviewView) {
         "exif" -> exifUri?.let {
             ExifScreen(it, onBack = { screen = "gallery" })
         }
+        "settings" -> SettingsScreen(onBack = { screen = "capture" })
     }
 }
 

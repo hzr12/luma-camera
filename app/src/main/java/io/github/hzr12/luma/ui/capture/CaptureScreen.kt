@@ -1,8 +1,8 @@
 package io.github.hzr12.luma.ui.capture
 
+import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,8 +28,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.Canvas
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -51,6 +53,7 @@ fun CaptureScreen(
     controller: CameraController,
     previewView: PreviewView,
     onOpenGallery: () -> Unit,
+    onOpenSettings: () -> Unit,
 ) {
     val state by controller.state.collectAsState()
 
@@ -62,17 +65,7 @@ fun CaptureScreen(
         // Camera preview fills the screen; filter is applied on the preview stream itself.
         AndroidView(
             factory = { previewView },
-            modifier = Modifier
-                .fillMaxSize()
-                .pointerInput(Unit) {
-                    // Pixel-style vertical drag to zoom (digital crop on locked lens).
-                    detectDragGestures { change, dragAmount ->
-                        change.consume()
-                        val current = controller.state.value.digitalZoom
-                        val step = -dragAmount.y / 240f
-                        controller.onPinchZoom((current * (1f + step)).coerceAtLeast(1f))
-                    }
-                },
+            modifier = Modifier.fillMaxSize(),
         )
 
         // Flat scrims for readability
@@ -115,7 +108,10 @@ fun CaptureScreen(
             }
             Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                 TopIcon("◉") { controller.toggleTorch() }
-                TopIcon("⚙") { /* settings (future) */ }
+                TopIcon("⚙") {
+                    Log.d("Luma", "gear clicked")
+                    onOpenSettings()
+                }
             }
         }
 
@@ -130,6 +126,24 @@ fun CaptureScreen(
                     .fillMaxSize()
                     .background(Color.White.copy(alpha = 0.35f)),
             )
+        }
+
+        // Rule-of-thirds grid (settings toggle)
+        if (state.gridEnabled) {
+            Canvas(
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                val strokeWidth = 1.dp.toPx()
+                val lineColor = Color.White.copy(alpha = 0.35f)
+                val thirdW = size.width / 3f
+                val thirdH = size.height / 3f
+                // vertical lines
+                drawLine(lineColor, Offset(thirdW, 0f), Offset(thirdW, size.height), strokeWidth)
+                drawLine(lineColor, Offset(thirdW * 2, 0f), Offset(thirdW * 2, size.height), strokeWidth)
+                // horizontal lines
+                drawLine(lineColor, Offset(0f, thirdH), Offset(size.width, thirdH), strokeWidth)
+                drawLine(lineColor, Offset(0f, thirdH * 2), Offset(size.width, thirdH * 2), strokeWidth)
+            }
         }
 
         // Bottom control deck (flat, no shadows)
