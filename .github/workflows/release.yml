@@ -20,9 +20,6 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
       - name: Decode signing keystore
         if: env.LUMA_KEYSTORE_BASE64 != ''
         env:
