@@ -11,6 +11,9 @@ captures/
 # Local toolchain, downloaded SDKs and dependency caches (kept inside the workspace)
 .tooling/
 
+# Emulator AVD user files (also kept under .tooling/android/avd)
+.android/
+
 # Signing material - never commit
 .signing/
 *.jks
@@ -20,4 +23,3 @@ captures/
 *.log
 .DS_Store
 Thumbs.db
-

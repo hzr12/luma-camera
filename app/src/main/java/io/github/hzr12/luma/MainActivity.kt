@@ -48,6 +48,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (hasCameraPermission()) initCamera()
         setContent {
             LumaTheme {
                 if (hasCameraPermission()) {
@@ -57,7 +58,6 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-        if (hasCameraPermission()) initCamera()
     }
 
     override fun onResume() {

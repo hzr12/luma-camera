@@ -1,5 +1,6 @@
 package io.github.hzr12.luma.ui.capture
 
+import android.util.Log
 import android.content.Context
 import android.net.Uri
 import android.provider.MediaStore
@@ -60,12 +61,23 @@ class CameraController(
     val state: StateFlow<CameraUiState> = _state
 
     init {
+        Log.d("Luma", "CameraController init, scanning lenses")
         refreshLatestThumb()
         scope.launch {
-            val lenses = LensScanner.scan(context)
-            val default = lenses.firstOrNull { it.isDefault } ?: lenses.firstOrNull()
-            _state.update { it.copy(lenses = lenses, selectedLens = default) }
-            default?.let { bindLens(it) }
+            try {
+                val lenses = LensScanner.scan(context)
+                Log.d("Luma", "lenses found: ${lenses.size} -> ${lenses.map { it.label }}")
+                val default = lenses.firstOrNull { it.isDefault } ?: lenses.firstOrNull()
+                _state.update { it.copy(lenses = lenses, selectedLens = default) }
+                if (default != null) {
+                    bindLens(default)
+                } else {
+                    _state.update { it.copy(error = "未找到可用的后置摄像头") }
+                }
+            } catch (e: Exception) {
+                Log.e("Luma", "lens scan failed", e)
+                _state.update { it.copy(error = "镜头扫描失败: ${e.message}") }
+            }
         }
     }
 
