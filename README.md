@@ -6,7 +6,7 @@
 - **变焦档位只显示真实 × 值**（由焦距测量而来），不假设镜头名称。
 - **12 款预设滤镜**（风景/人像/黑白/暖阳/冷调/复古/胶片/霓虹/清新/黄昏/戏剧/鲜艳）：实时预览 + 同一矩阵烘焙进 JPEG。
 - **EXIF 详情**：设备/时间/分辨率/光圈/快门/ISO/焦距/35mm 等效/镜头/白平衡/闪光/GPS/文件大小。
-- **算法优化**：ZSL 连拍（设备支持时）、全尺寸 JPEG 95、后台滤镜烘焙、夜景低光 Boost、3 档模式（自动/夜景/镜头）。
+- **算法优化**：低延迟拍摄（`CAPTURE_MODE_MINIMIZE_LATENCY`）、全尺寸 JPEG 95、后台线程滤镜烘焙、夜景低光 Boost、3 档模式（自动/夜景/镜头）。
 
 ## 技术栈
 
@@ -14,6 +14,7 @@
 - CameraX 1.5.3（camera-core / camera2 / lifecycle / view）
 - ExifInterface、Coil、Coroutines
 - minSdk 29 · targetSdk 36 · compileSdk 36
+- 本地已验证：`assembleDebug` + `testDebugUnitTest`（9 个单测）+ `lintDebug` 全部通过
 
 ## 构建
 
@@ -31,6 +32,8 @@ CI 用 `LUMA_KEYSTORE_BASE64` 传入密钥库内容。
 
 - `.github/workflows/ci.yml`：push/PR 跑单测 + 构建，上传 debug APK artifact。
 - `.github/workflows/release.yml`：打 `v*` tag 触发，签名构建并发布到 GitHub Release。
+
+> ✅ 当前状态：GitHub Actions CI 已在 [hzr12/luma-camera](https://github.com/hzr12/luma-camera) 通过（单元测试 + 构建 + debug APK artifact）。
 
 ## 目录
 
